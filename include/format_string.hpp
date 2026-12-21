@@ -1,96 +1,81 @@
 #pragma once
 
+#include <array>
 #include <expected>
 
 #include "types.hpp"
 
 namespace stdx::details {
 
-// Шаблонный класс для хранения форматирующей строчки и ее особенностей
-// ваш код здесь
+template <fixed_string Str>
 class format_string {
-    // ваш код здесь
-};
+public:
+    static constexpr auto fmt = Str;
 
-// Пользовательский литерал
-/*
-ваш код здесь
-ваш код здесь operator"" _fs()  сигнатуру также поменяйте
-{
-ваш код здесь
-}
-*/
+    static consteval std::expected<std::size_t, parse_error> get_number_placeholders() {
+        const std::string_view text(Str.data, Str.size() - 1);
+        std::size_t count = 0;
+        std::size_t pos = 0;
 
-// Функция для получения количества плейсхолдеров и проверки корректности формирующей строки
-// Функция закомментирована, так как еще не реализованы классы, которые она использует
-/*
-// Сделайте эту свободную функцию методом класса format_string
-template<fixed_string str>
-consteval std::expected<size_t, parse_error> get_number_placeholders() {
-    constexpr size_t N = str.size();
-    if (!N)
-        return 0;
-    size_t placeholder_count = 0;
-    size_t pos = 0;
-    const size_t size = N - 1; // -1 для игнорирования нуль-терминатора
-
-    while (pos < size) {
-        // Пропускаем все символы до '{'
-        if (str.data[pos] != '{') {
-            ++pos;
-            continue;
-        }
-
-        // Проверяем незакрытый плейсхолдер
-        if (pos + 1 >= size) {
-            return std::unexpected(parse_error{"Unclosed last placeholder"});
-        }
-
-        // Начало плейсхолдера
-        ++placeholder_count;
-        ++pos;
-
-        // Проверка спецификатора формата
-        if (str.data[pos] == '%') {
-            ++pos;
-            if (pos >= size) {
-                return std::unexpected(parse_error{"Unclosed last placeholder"});
+        while (pos < text.size()) {
+            if (text[pos] == '}') {
+                return std::unexpected(parse_error{"Unexpected closing brace"});
+            }
+            if (text[pos] != '{') {
+                ++pos;
+                continue;
             }
 
-            // Проверяем допустимые спецификаторы
-            const char spec = str.data[pos];
-            constexpr char valid_specs[] = {'d', 'u', 'f', 's'};
-            bool valid = false;
-
-            for (const char s : valid_specs) {
-                if (spec == s) {
-                    valid = true;
-                    break;
+            ++pos;
+            if (pos == text.size()) {
+                return std::unexpected(parse_error{"Unclosed placeholder"});
+            }
+            if (text[pos] == '%') {
+                ++pos;
+                if (pos == text.size() || (text[pos] != 'd' && text[pos] != 'u' && text[pos] != 's')) {
+                    return std::unexpected(parse_error{"Invalid specifier: use d, u or s"});
                 }
+                ++pos;
             }
-
-            if (!valid) {
-                return std::unexpected(parse_error{"Invalid specifier."});
+            if (pos == text.size() || text[pos] != '}') {
+                return std::unexpected(parse_error{"Expected closing brace"});
             }
+            ++count;
             ++pos;
         }
-
-        // Проверяем закрывающую скобку
-        if (pos >= size || str.data[pos] != '}') {
-            return std::unexpected(parse_error{"\'}\' hasn't been found in appropriate place"});
-        }
-        ++pos;
+        return count;
     }
 
-    return placeholder_count;
+private:
+    static constexpr auto count_result = get_number_placeholders();
+    static_assert(count_result.has_value(), "Invalid format: use {} or {%d}, {%u}, {%s}; check braces");
+
+public:
+    static constexpr std::size_t number_placeholders = count_result ? *count_result : 0;
+
+    template <std::size_t N = number_placeholders>
+    static consteval auto get_placeholder_positions() {
+        static_assert(N == number_placeholders, "Incorrect number of placeholders");
+        std::array<std::pair<std::size_t, std::size_t>, N> positions{};
+        std::size_t index = 0;
+        for (std::size_t pos = 0; pos + 1 < Str.size(); ++pos) {
+            if (Str.data[pos] == '{') {
+                const auto start = pos;
+                while (Str.data[pos] != '}') {
+                    ++pos;
+                }
+                positions[index++] = {start, pos};
+            }
+        }
+        return positions;
+    }
+
+    static constexpr auto placeholder_positions = get_placeholder_positions();
+};
+
+template <fixed_string Str>
+consteval auto operator""_fs() {
+    return format_string<Str>{};
 }
-*/
 
-// Функция для получения позиций плейсхолдеров
-
-// ваш код здесь
-void get_placeholder_positions() {  // сигнатуру тоже нужно изменить
-    // ваш код здесь
-}
-
-} // namespace stdx::details
+}  // namespace stdx::details
